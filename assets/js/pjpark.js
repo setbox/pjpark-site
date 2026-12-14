@@ -1,8 +1,7 @@
 /* PJ Park - comportamento comum a todas as páginas:
-   menu móvel, consentimento de cookies (Clarity e Contentsquare) e abertura da FAQ pela âncora. */
+   menu móvel, análise (Google Analytics, Google Ads, pixel da Meta, Clarity e Contentsquare) e abertura da FAQ pela âncora. */
 
 (function () {
-  var raiz = (document.currentScript && document.currentScript.src || '').replace(/assets\/js\/pjpark\.js.*$/, '');
 
   /* ---------- menu móvel ---------- */
 
@@ -42,68 +41,51 @@
   abrirAncora();
   window.addEventListener('hashchange', abrirAncora);
 
-  /* ---------- consentimento, Clarity e Contentsquare ---------- */
+  /* ---------- análise, Google Ads, Clarity e Contentsquare ---------- */
 
-  var CHAVE_ANTIGA = 'pjpark-consentimento';
-  var COOKIE_CONSENTIMENTO = 'pjpark_consentimento';
-  var VALIDADE_CONSENTIMENTO = 15552000;
   var GOOGLE_ANALYTICS = 'G-B2R2E3B8TT';
+  var GOOGLE_ADS = 'AW-18634759481';
+  var META_PIXEL = '1440806807824381';
 
   function dominioPjpark() {
     return /(^|\.)pjpark\.com\.br$/.test(location.hostname) ? '; domain=.pjpark.com.br' : '';
   }
 
-  function lerEscolha() {
-    var cookie = document.cookie.split('; ').filter(function (item) {
-      return item.indexOf(COOKIE_CONSENTIMENTO + '=') === 0;
-    })[0];
-    return cookie ? cookie.slice(COOKIE_CONSENTIMENTO.length + 1) : null;
-  }
-
-  function gravarEscolha(valor) {
-    document.cookie = COOKIE_CONSENTIMENTO + '=' + valor + '; path=/; max-age=' + VALIDADE_CONSENTIMENTO +
-      '; samesite=lax' + dominioPjpark() + (location.protocol === 'https:' ? '; secure' : '');
-  }
-
-  function migrarEscolhaAntiga() {
-    try {
-      var antiga = localStorage.getItem(CHAVE_ANTIGA);
-      if (antiga === null) return;
-      localStorage.removeItem(CHAVE_ANTIGA);
-      if (antiga === 'recusado' && !lerEscolha()) gravarEscolha('recusado');
-    } catch (e) {}
-  }
-
-  function carregarGoogleAnalytics() {
+  function carregarGoogle() {
     window.dataLayer = window.dataLayer || [];
     function gtag() { window.dataLayer.push(arguments); }
     gtag('consent', 'default', {
       analytics_storage: 'granted',
-      ad_storage: 'denied',
-      ad_user_data: 'denied',
-      ad_personalization: 'denied'
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'granted'
     });
     gtag('js', new Date());
     gtag('config', GOOGLE_ANALYTICS);
+    gtag('config', GOOGLE_ADS);
     var ga = document.createElement('script');
     ga.async = true;
     ga.src = 'https://www.googletagmanager.com/gtag/js?id=' + GOOGLE_ANALYTICS;
     document.head.appendChild(ga);
   }
 
-  function apagarCookiesGoogleAnalytics() {
-    var dominio = location.hostname.replace(/^www\./, '');
-    document.cookie.split('; ').forEach(function (cookie) {
-      var nome = cookie.split('=')[0];
-      if (!/^_ga/.test(nome)) return;
-      document.cookie = nome + '=; path=/; max-age=0';
-      document.cookie = nome + '=; path=/; max-age=0; domain=.' + dominio;
-    });
+  function carregarPixelMeta() {
+    (function (f, b, e, v, n, t, s) {
+      if (f.fbq) return;
+      n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n;
+      n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+      t = b.createElement(e); t.async = true; t.src = v;
+      s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+    })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', META_PIXEL);
+    window.fbq('track', 'PageView');
+    if (document.body.hasAttribute('data-checklist-pedido')) window.fbq('track', 'Lead');
   }
 
   function carregarAnalise() {
-    if (window.clarity) return;
-    carregarGoogleAnalytics();
+    carregarGoogle();
+    carregarPixelMeta();
     var cs = document.createElement('script');
     cs.defer = true;
     cs.src = 'https://t.contentsquare.net/uxa/ad43e56ead802.js';
@@ -117,7 +99,13 @@
   }
 
   var COOKIE_ORIGEM = 'pjpark_origem';
-  var CAMPOS_ORIGEM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'vclid'];
+  var CAMPOS_ORIGEM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'vclid', 'gclid', 'fbclid'];
+  var FORMATO_CLIQUE = /^[\w-]{1,255}$/;
+  var FORMATO_ORIGEM = {
+    vclid: /^[\w-]{1,64}$/,
+    gclid: FORMATO_CLIQUE,
+    fbclid: FORMATO_CLIQUE
+  };
 
   function temOrigem() {
     return document.cookie.split('; ').some(function (cookie) {
@@ -125,15 +113,11 @@
     });
   }
 
-  function apagarOrigem() {
-    document.cookie = COOKIE_ORIGEM + '=; path=/; max-age=0' + dominioPjpark();
-  }
-
   function gravarOrigem() {
-    if (lerEscolha() === 'recusado' || temOrigem()) return;
+    if (temOrigem()) return;
     var busca = new URLSearchParams(location.search);
     var campos = CAMPOS_ORIGEM.filter(function (campo) {
-      var formato = campo === 'vclid' ? /^[\w-]{1,64}$/ : /^[\w.-]{1,100}$/;
+      var formato = FORMATO_ORIGEM[campo] || /^[\w.-]{1,100}$/;
       return formato.test(busca.get(campo) || '');
     }).map(function (campo) {
       return campo + '=' + busca.get(campo);
@@ -143,52 +127,11 @@
       dominioPjpark() + (location.protocol === 'https:' ? '; secure' : '');
   }
 
-  var aviso = null;
-
-  function mostrarAviso() {
-    if (aviso) return;
-    aviso = document.createElement('div');
-    aviso.className = 'consentimento';
-    aviso.setAttribute('role', 'region');
-    aviso.setAttribute('aria-label', 'Aviso de cookies');
-    aviso.innerHTML =
-      '<p class="consentimento__texto">Usamos o Google Analytics (só no site), o Microsoft Clarity e o Contentsquare para entender como o site e a plataforma são usados: cliques, rolagem e páginas visitadas. ' +
-      'Eles só são ativados se você aceitar, e a escolha vale para os dois. Se você chegou por uma campanha, guardamos a origem da visita em um cookie próprio; recusar apaga esse cookie. <a href="' + raiz + 'politica-de-privacidade/#cookies">Como tratamos esses dados</a></p>' +
-      '<div class="acoes">' +
-      '<button type="button" class="botao botao--sinal" data-escolha="aceito">Aceitar</button>' +
-      '<button type="button" class="botao botao--linha" data-escolha="recusado">Recusar</button>' +
-      '</div>';
-    aviso.addEventListener('click', function (e) {
-      var escolha = e.target.getAttribute('data-escolha');
-      if (!escolha) return;
-      var anterior = lerEscolha();
-      gravarEscolha(escolha);
-      aviso.remove();
-      aviso = null;
-      if (escolha === 'recusado') {
-        apagarOrigem();
-        apagarCookiesGoogleAnalytics();
-      }
-      if (escolha === 'aceito') carregarAnalise();
-      // Recusar depois de aceitar: recarrega para a análise sair da página
-      else if (anterior === 'aceito') location.reload();
-    });
-    var topo = document.querySelector('.topo');
-    document.body.insertBefore(aviso, topo || document.body.firstChild);
-  }
-
-  migrarEscolhaAntiga();
   gravarOrigem();
-
-  if (lerEscolha() === 'aceito') carregarAnalise();
-  else if (lerEscolha() !== 'recusado') mostrarAviso();
-
-  document.addEventListener('click', function (e) {
-    if (e.target.closest('[data-cookies]')) mostrarAviso();
-  });
+  carregarAnalise();
 
   function enviarEvento(nome, origem) {
-    if (lerEscolha() !== 'aceito' || !window.dataLayer) return;
+    if (!window.dataLayer) return;
     function gtag() { window.dataLayer.push(arguments); }
     gtag('event', nome, { origem: origem });
   }
@@ -249,7 +192,7 @@
 
     function aoSair(e) {
       if (e.relatedTarget || e.clientY > 0) return;
-      if (encerrado || !meioLido || conviteVisto || aviso || !desktop.matches) return;
+      if (encerrado || !meioLido || conviteVisto || !desktop.matches) return;
       if (Date.now() - chegada < ESPERA_CARTAO) return;
       if (menu && menu.getAttribute('data-aberto') === 'true') return;
       encerrado = true;

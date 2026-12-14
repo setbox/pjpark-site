@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Development
 
-No build step, no framework, no CDN framework. Open any `.html` directly or serve with `npx serve .` / `python3 -m http.server 8080`. External resources: Overpass + Overpass Mono from Google Fonts, and Microsoft Clarity + Contentsquare, both loaded only after the visitor accepts the cookie notice. All styling lives in `assets/css/pjpark.css`; all shared behavior (mobile menu, cookie consent + analytics, FAQ anchor opening) lives in `assets/js/pjpark.js`, loaded with `defer` in every page's `<head>`. Never paste analytics snippets inline in the HTML.
+No build step, no framework, no CDN framework. Open any `.html` directly or serve with `npx serve .` / `python3 -m http.server 8080`. External resources: Overpass + Overpass Mono from Google Fonts, and Google Analytics + Google Ads (`AW-18634759481`) + Meta pixel (`1440806807824381`, PageView everywhere and Lead on `checklist/obrigado/`) + Microsoft Clarity + Contentsquare, loaded on every page with no cookie notice (consent defaults to granted). All styling lives in `assets/css/pjpark.css`; all shared behavior (mobile menu, analytics and ads tags, FAQ anchor opening) lives in `assets/js/pjpark.js`, loaded with `defer` in every page's `<head>`. Never paste analytics snippets inline in the HTML.
 
 ## Architecture
 
@@ -19,7 +19,7 @@ Visual system: **Lane Pin** (pin amarelo + faixa grafite). Full spec in `DESIGN.
 | Caminho | O que é |
 |---|---|
 | `assets/css/pjpark.css` | Todo o CSS do site: tokens, componentes, tema claro e escuro |
-| `assets/js/pjpark.js` | Todo o JS comum: menu móvel, aviso de cookies + Google Analytics, Clarity e Contentsquare, cookie da origem do cadastro, abertura da FAQ pela âncora |
+| `assets/js/pjpark.js` | Todo o JS comum: menu móvel, Google Analytics + Google Ads, pixel da Meta, Clarity e Contentsquare (sempre carregados, sem aviso de cookies), cookie da origem do cadastro (`utm_*`, `vclid`, `gclid`, `fbclid`), abertura da FAQ pela âncora |
 | `assets/brand/lockup-horizontal.svg` · `-escuro.svg` | Lockup do nav e do rodapé (claro e escuro) |
 | `assets/brand/lane-pin-*.svg` | Símbolo isolado: principal, escuro, secundária, sólida, mono |
 | `assets/brand/pin-na-vaga.svg` | Ilustração do hero da home |
@@ -56,7 +56,7 @@ Links para o app (`app.pjpark.com.br`) abrem na mesma aba, sem `target="_blank"`
 
 ## Footer
 
-Quatro colunas (marca, PJ Park, Produto, Empresa); a coluna da marca termina no ícone do LinkedIn (`.rodape__social`, SVG inline, nova aba), que também está no `sameAs` da Organization da home, com títulos em `<h2 class="rodape__titulo">` (não `h4`, para não pular nível). Produto tem o link do checklist (`?origem=rodape`). Empresa termina no botão `Preferências de cookies` (`data-cookies`), que reabre o aviso. Depois, faixa tracejada e a linha com o logo Setbox, o CNPJ 08.889.601/0001-09 e o endereço (Av. Carneiro Leão, 563 - Zona 01, Maringá / PR - 87014-010). Links Setbox sempre absolutos.
+Quatro colunas (marca, PJ Park, Produto, Empresa); a coluna da marca termina no ícone do LinkedIn (`.rodape__social`, SVG inline, nova aba), que também está no `sameAs` da Organization da home, com títulos em `<h2 class="rodape__titulo">` (não `h4`, para não pular nível). Produto tem o link do checklist (`?origem=rodape`). Depois, faixa tracejada e a linha com o logo Setbox, o CNPJ 08.889.601/0001-09 e o endereço (Av. Carneiro Leão, 563 - Zona 01, Maringá / PR - 87014-010). Links Setbox sempre absolutos.
 
 ## Componentes do CSS
 
@@ -82,10 +82,9 @@ Quatro colunas (marca, PJ Park, Produto, Empresa); a coluna da marca termina no 
 | `.titulo-porta` | H1 das portas de entrada (regularizar, reativar), limitado para quebrar em duas linhas |
 | `.link-cliente` | Saída discreta para quem já é cliente (raiz do app), abaixo dos botões de conversão das portas de entrada |
 | `.post__data` | Data do post (`<time datetime>`), no topo do post e no índice |
-| `.consentimento` | Aviso de cookies, criado pelo JS |
 | `.prosa`, `.prosa__tabela` | Texto longo: jurídico e blog |
-| `.convite` | Convite do checklist no fim do post, antes de Fontes (30 posts; fora de `parceria-para-contadores`). Link `checklist/?tema=<tema>&origem=blog`. `data-convite` no bloco e no link do rodapé dispara `checklist_visto` (só o bloco) e `checklist_clique` no Google Analytics, só de quem aceitou |
-| `.cartao-saida` | Cartão de saída, criado pelo JS só nos 12 posts com `data-saida` no `.convite`: desktop, mouse saindo pelo topo, 30s, metade do texto lida e convite ainda não visto; nunca com aviso de cookies ou menu aberto, nem depois de clique para o app. `localStorage` `pjpark-cartao-checklist`: não volta por 30 dias, e nunca mais depois de `checklist/obrigado/` (`data-checklist-pedido` no body). Origem `saida` |
+| `.convite` | Convite do checklist no fim do post, antes de Fontes (30 posts; fora de `parceria-para-contadores`). Link `checklist/?tema=<tema>&origem=blog`. `data-convite` no bloco e no link do rodapé dispara `checklist_visto` (só o bloco) e `checklist_clique` no Google Analytics |
+| `.cartao-saida` | Cartão de saída, criado pelo JS só nos 12 posts com `data-saida` no `.convite`: desktop, mouse saindo pelo topo, 30s, metade do texto lida e convite ainda não visto; nunca com menu aberto, nem depois de clique para o app. `localStorage` `pjpark-cartao-checklist`: não volta por 30 dias, e nunca mais depois de `checklist/obrigado/` (`data-checklist-pedido` no body). Origem `saida` |
 | `.mapa` | Iframe do Google Maps na página de contato |
 | `.formulario`, `.campo`, `.campo--marcar`, `.formulario__aviso`, `.formulario__isca` | Formulário da landing do checklist. Envia por POST HTML para `https://crm.setbox.com.br/api/leads/pjpark` (o Setbox CRM grava o lead, manda os e-mails e redireciona para `checklist/obrigado/`, ou de volta com `?erro=1`). Campos e valores aceitos são contrato com o CRM: não renomear sem mudar lá. `topic` vem de `?tema=` e `origin` de `?origem=` (`blog`, `rodape`, `saida`, `instagram`, `vitrine`; fora disso, `site`). Tema sem origem conta como `instagram`, porque a mensagem direta manda só o tema; por isso todo link interno com tema leva origem |
 
